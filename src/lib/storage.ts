@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 /**
  * Local-disk file storage (UPLOAD_DIR, default ./.data/uploads). Keys are `<orgId>/<uuid>`; nothing user-supplied
@@ -15,8 +16,24 @@ const resolve = (key: string) => {
   return path.join(/*turbopackIgnore: true*/ root(), key);
 };
 
+const bucket = () => process.env.S3_BUCKET;
+let s3c: S3Client | undefined;
+const s3 = () =>
+  (s3c ??= new S3Client({
+    region: process.env.S3_REGION ?? "us-east-1",
+    ...(process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
+      ? { credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY } }
+      : {}),
+  }));
+
+/** S3 when S3_BUCKET is set (Amplify/serverless has no persistent disk), local disk otherwise. */
 export async function putFile(orgId: string, data: Buffer) {
   const key = `${orgId}/${randomUUID()}`;
+  if (!KEY.test(key)) throw new Error("Invalid storage key");
+  if (bucket()) {
+    await s3().send(new PutObjectCommand({ Bucket: bucket(), Key: key, Body: data }));
+    return key;
+  }
   const file = resolve(key);
   await fs.mkdir(/*turbopackIgnore: true*/ path.dirname(file), { recursive: true });
   await fs.writeFile(/*turbopackIgnore: true*/ file, data, { flag: "wx" });
@@ -24,10 +41,20 @@ export async function putFile(orgId: string, data: Buffer) {
 }
 
 export async function getFile(key: string) {
+  if (bucket()) {
+    if (!KEY.test(key)) throw new Error("Invalid storage key");
+    const r = await s3().send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
+    return Buffer.from(await r.Body!.transformToByteArray());
+  }
   return fs.readFile(/*turbopackIgnore: true*/ resolve(key));
 }
 
 export async function removeFile(key: string) {
+  if (bucket()) {
+    if (!KEY.test(key)) throw new Error("Invalid storage key");
+    await s3().send(new DeleteObjectCommand({ Bucket: bucket(), Key: key })).catch(() => {});
+    return;
+  }
   await fs.unlink(/*turbopackIgnore: true*/ resolve(key)).catch(() => {});
 }
 

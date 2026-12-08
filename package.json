@@ -14,6 +14,7 @@
     "platform:grant": "tsx --conditions=react-server scripts/grant-platform.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1186.0",
     "@electric-sql/pglite": "^0.5.16",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",

@@ -20,7 +20,7 @@ const g = globalThis as unknown as { __db?: Promise<Db> };
 async function init(): Promise<Db> {
   const migrationsFolder = path.join(process.cwd(), "drizzle");
   if (process.env.DATABASE_URL) {
-    const db = drizzlePg(new Pool({ connectionString: process.env.DATABASE_URL }), { schema });
+    const db = drizzlePg(new Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.DATABASE_POOL_MAX ?? 5), ...(process.env.DATABASE_SSL === "1" ? { ssl: { rejectUnauthorized: true } } : {}) }), { schema });
     await migratePg(db, { migrationsFolder });
     return db;
   }
