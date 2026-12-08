@@ -1,0 +1,1 @@
+ALTER TABLE "orgs" ALTER COLUMN "inbound_key" DROP DEFAULT;

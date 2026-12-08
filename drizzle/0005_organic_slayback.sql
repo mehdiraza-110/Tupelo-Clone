@@ -1,0 +1,1 @@
+ALTER TABLE "esign_templates" ADD COLUMN "storage_key" text;
